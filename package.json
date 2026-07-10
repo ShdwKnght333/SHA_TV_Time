@@ -9,7 +9,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "import:tvtime": "TS_NODE_COMPILER_OPTIONS='{\"module\":\"CommonJS\"}' node -r ts-node/register scripts/import-tvtime.ts"
+    "import:tvtime": "TS_NODE_COMPILER_OPTIONS='{\"module\":\"CommonJS\"}' node -r ts-node/register scripts/import-tvtime.ts",
+    "postinstall": "node scripts/patch-rn-codegen-minimatch.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.100.0",
@@ -40,8 +41,20 @@
     "@ungap/structured-clone": "1.2.0",
     "@expo/json-file": "10.2.0",
     "picomatch": "4.0.2",
-    "brace-expansion": "4.0.0",
-    "electron-to-chromium": "1.5.100"
+    "brace-expansion": "1.1.12",
+    "electron-to-chromium": "1.5.100",
+    "eslint-module-utils": "2.13.0",
+    "ignore": "7.0.5",
+    "@typescript-eslint/eslint-plugin": "8.60.1",
+    "@typescript-eslint/parser": "8.60.1",
+    "@typescript-eslint/types": "8.60.1",
+    "@typescript-eslint/type-utils": "8.60.1",
+    "@typescript-eslint/typescript-estree": "8.60.1",
+    "@typescript-eslint/scope-manager": "8.60.1",
+    "@typescript-eslint/visitor-keys": "8.60.1",
+    "@typescript-eslint/utils": "8.60.1",
+    "@typescript-eslint/project-service": "8.60.1",
+    "@typescript-eslint/tsconfig-utils": "8.60.1"
   },
   "private": true
 }
