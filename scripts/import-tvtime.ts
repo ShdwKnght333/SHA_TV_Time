@@ -170,6 +170,15 @@ async function batchUpsert(
   console.log();
 }
 
+function dedupeByKeys<T extends Record<string, any>>(rows: T[], keys: string[]): T[] {
+  const seen = new Map<string, T>();
+  for (const row of rows) {
+    const sig = keys.map((k) => String(row[k] ?? '')).join('||');
+    seen.set(sig, row);
+  }
+  return Array.from(seen.values());
+}
+
 // ---------------------------------------------------------------------------
 // Step 1: Import shows, enriched with TMDB IDs
 // ---------------------------------------------------------------------------
@@ -220,7 +229,11 @@ async function importShows(): Promise<Map<string, number>> {
   const tmdbHits = showRows.filter((s: any) => s.source === 'tmdb').length;
   console.log(`  TMDB matched: ${tmdbHits}  |  tvtime fallback: ${showRows.length - tmdbHits}`);
 
-  await batchUpsert('shows', showRows, 'source,external_id');
+  const uniqueShowRows = dedupeByKeys(showRows as Record<string, any>[], [
+    'source',
+    'external_id',
+  ]);
+  await batchUpsert('shows', uniqueShowRows, 'source,external_id');
 
   // Fetch back all show DB ids — use metadata.tvtime_id to build the map
   const { data: inserted } = await supabase
@@ -248,9 +261,11 @@ async function importShows(): Promise<Map<string, number>> {
         tracking_status: trackingStatus,
       };
     })
-    .filter(Boolean);
+    .filter(Boolean) as Record<string, any>[];
 
-  await batchUpsert('user_tracked_shows', trackedRows as object[], 'user_id,show_id');
+  const uniqueTrackedRows = dedupeByKeys(trackedRows, ['user_id', 'show_id']);
+
+  await batchUpsert('user_tracked_shows', uniqueTrackedRows as object[], 'user_id,show_id');
   console.log(`  Done. ${total} shows tracked.`);
   return showIdMap;
 }
@@ -280,7 +295,7 @@ async function importEpisodes(showIdMap: Map<string, number>): Promise<void> {
 
   // Map tv_show_id → showId in DB.
   // tracking-prod-records-v2 has s_id = TVTime show id (same as followed_tv_show.tv_show_id)
-  const episodeInserts: object[] = [];
+  const episodeInserts: Record<string, any>[] = [];
   const progressInserts: object[] = [];
 
   for (const row of byEpisodeId.values()) {
@@ -299,30 +314,73 @@ async function importEpisodes(showIdMap: Map<string, number>): Promise<void> {
     });
   }
 
-  await batchUpsert('episodes', episodeInserts, 'show_id,season_number,episode_number');
+  const uniqueEpisodeInserts = dedupeByKeys(episodeInserts, ['external_id']);
 
-  // Fetch back episode IDs by external_id
-  const externalIds = [...byEpisodeId.keys()];
-  const dbEpisodeMap = new Map<string, number>();
-
-  for (let i = 0; i < externalIds.length; i += 500) {
-    const chunk = externalIds.slice(i, i + 500);
+  // Preload existing episodes by external_id so reruns don't hit unique index errors.
+  const existingByExternalId = new Map<string, number>();
+  const uniqueExternalIds = uniqueEpisodeInserts
+    .map((row) => String(row.external_id || ''))
+    .filter((v) => !!v);
+  for (let i = 0; i < uniqueExternalIds.length; i += 500) {
+    const chunk = uniqueExternalIds.slice(i, i + 500);
     const { data } = await supabase
       .from('episodes')
       .select('id, external_id')
       .in('external_id', chunk);
+    for (const ep of (data ?? []) as { id: number; external_id: string }[]) {
+      if (ep.external_id) existingByExternalId.set(String(ep.external_id), ep.id);
+    }
+  }
+
+  const missingEpisodeInserts = uniqueEpisodeInserts.filter(
+    (row) => !existingByExternalId.has(String(row.external_id || ''))
+  );
+  const insertableEpisodeInserts = dedupeByKeys(missingEpisodeInserts, [
+    'show_id',
+    'season_number',
+    'episode_number',
+  ]);
+
+  await batchUpsert('episodes', insertableEpisodeInserts, 'show_id,season_number,episode_number');
+
+  // Fetch back episode IDs by canonical key (show_id + season + episode)
+  const showIds = Array.from(
+    new Set(uniqueEpisodeInserts.map((row) => Number(row.show_id)).filter((n) => !isNaN(n)))
+  );
+  const dbEpisodeMap = new Map<string, number>();
+
+  for (let i = 0; i < showIds.length; i += 200) {
+    const chunk = showIds.slice(i, i + 200);
+    const { data } = await supabase
+      .from('episodes')
+      .select('id, show_id, season_number, episode_number')
+      .in('show_id', chunk);
     if (data) {
-      for (const ep of data as { id: number; external_id: string }[]) {
-        dbEpisodeMap.set(ep.external_id, ep.id);
+      for (const ep of data as {
+        id: number;
+        show_id: number;
+        season_number: number;
+        episode_number: number;
+      }[]) {
+        const key = `${ep.show_id}||${ep.season_number}||${ep.episode_number}`;
+        dbEpisodeMap.set(key, ep.id);
       }
     }
-    process.stdout.write(`\r  fetching episode IDs: ${Math.min(i + 500, externalIds.length)} / ${externalIds.length}`);
+    process.stdout.write(`\r  fetching episode IDs: ${Math.min(i + 200, showIds.length)} / ${showIds.length}`);
   }
   console.log();
 
   // Build progress rows
-  for (const [extId, row] of byEpisodeId.entries()) {
-    const epDbId = dbEpisodeMap.get(extId);
+  for (const row of byEpisodeId.values()) {
+    const showId = showIdMap.get(row.s_id);
+    if (!showId) continue;
+    const seasonNum = parseInt(row.season_number);
+    const episodeNum = parseInt(row.episode_number);
+    if (isNaN(seasonNum) || isNaN(episodeNum)) continue;
+
+    const key = `${showId}||${seasonNum}||${episodeNum}`;
+    const epDbId =
+      existingByExternalId.get(String(row.episode_id || '')) ?? dbEpisodeMap.get(key);
     if (!epDbId) continue;
     progressInserts.push({
       user_id: LOCAL_USER_ID,
@@ -333,8 +391,13 @@ async function importEpisodes(showIdMap: Map<string, number>): Promise<void> {
     });
   }
 
-  await batchUpsert('user_episode_progress', progressInserts, 'user_id,episode_id');
-  console.log(`  Done. ${progressInserts.length} episode progress records imported.`);
+  const uniqueProgressInserts = dedupeByKeys(progressInserts as Record<string, any>[], [
+    'user_id',
+    'episode_id',
+  ]);
+
+  await batchUpsert('user_episode_progress', uniqueProgressInserts, 'user_id,episode_id');
+  console.log(`  Done. ${uniqueProgressInserts.length} episode progress records imported.`);
 }
 
 // ---------------------------------------------------------------------------

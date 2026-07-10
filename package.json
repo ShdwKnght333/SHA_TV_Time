@@ -4,26 +4,57 @@
   "main": "index.ts",
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "import:tvtime": "ts-node scripts/import-tvtime.ts"
+    "import:tvtime": "TS_NODE_COMPILER_OPTIONS='{\"module\":\"CommonJS\"}' node -r ts-node/register scripts/import-tvtime.ts",
+    "postinstall": "node scripts/patch-rn-codegen-minimatch.js"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.57.4",
-    "expo": "~54.0.34",
-    "expo-status-bar": "~3.0.9",
+    "@supabase/supabase-js": "2.100.0",
+    "expo": "54.0.0",
+    "expo-status-bar": "3.0.9",
     "react": "19.1.0",
     "react-native": "0.81.5"
   },
   "devDependencies": {
-    "@types/react": "~19.1.0",
-    "@types/node": "^20.0.0",
-    "dotenv": "^16.4.7",
-    "ts-node": "^10.9.2",
-    "typescript": "~5.9.2"
+    "@types/node": "20.0.0",
+    "@types/react": "19.1.0",
+    "dotenv": "16.4.0",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~10.0.0",
+    "ts-node": "10.9.2",
+    "typescript": "5.9.2"
+  },
+  "overrides": {
+    "tar": "7.4.0",
+    "js-yaml": "4.1.0",
+    "@expo/package-manager": "1.12.0",
+    "@expo/osascript": "2.6.0",
+    "shell-quote": "1.8.2",
+    "node-releases": "2.0.27",
+    "caniuse-lite": "1.0.30001700",
+    "browserslist": "4.27.0",
+    "baseline-browser-mapping": "2.8.0",
+    "@ungap/structured-clone": "1.2.0",
+    "@expo/json-file": "10.2.0",
+    "picomatch": "4.0.2",
+    "brace-expansion": "1.1.12",
+    "electron-to-chromium": "1.5.100",
+    "eslint-module-utils": "2.13.0",
+    "ignore": "7.0.5",
+    "@typescript-eslint/eslint-plugin": "8.60.1",
+    "@typescript-eslint/parser": "8.60.1",
+    "@typescript-eslint/types": "8.60.1",
+    "@typescript-eslint/type-utils": "8.60.1",
+    "@typescript-eslint/typescript-estree": "8.60.1",
+    "@typescript-eslint/scope-manager": "8.60.1",
+    "@typescript-eslint/visitor-keys": "8.60.1",
+    "@typescript-eslint/utils": "8.60.1",
+    "@typescript-eslint/project-service": "8.60.1",
+    "@typescript-eslint/tsconfig-utils": "8.60.1"
   },
   "private": true
 }
