@@ -1,14 +1,14 @@
 export const colors = {
-  background: '#F3F5F8',
-  surface: '#FFFFFF',
-  surfaceMuted: '#E7ECF3',
-  textPrimary: '#15202B',
-  textSecondary: '#4C5D70',
-  accent: '#0A7C8C',
-  accentSoft: '#CDEDF2',
-  success: '#197D53',
-  warning: '#AD6C00',
-  border: '#D6DFEA',
+  background: '#0B1020',
+  surface: '#141B2D',
+  surfaceMuted: '#1D2740',
+  textPrimary: '#EAF0FF',
+  textSecondary: '#9AA8C5',
+  accent: '#4FA3FF',
+  accentSoft: '#193558',
+  success: '#38C792',
+  warning: '#F0B429',
+  border: '#2C3755',
 };
 
 export const spacing = {
@@ -29,10 +29,10 @@ export const radii = {
 
 export const shadows = {
   card: {
-    shadowColor: '#0D2B49',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.28,
     shadowRadius: 12,
-    elevation: 2,
+    elevation: 3,
   },
 };

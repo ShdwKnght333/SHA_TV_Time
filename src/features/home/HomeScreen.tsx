@@ -51,7 +51,7 @@ const trendingStub: TrendingShow[] = [
   { id: 't3', title: 'One Piece', rank: 3, network: 'Netflix' },
 ];
 
-const tabs: Array<{ key: TabKey; label: string }> = [
+const tabs: { key: TabKey; label: string }[] = [
   { key: 'tracked', label: 'Tracked' },
   { key: 'search', label: 'Search' },
   { key: 'settings', label: 'Settings' },
