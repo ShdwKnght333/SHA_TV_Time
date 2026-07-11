@@ -3,16 +3,19 @@
 ## Do You Need To Manually Create Tables?
 No table-by-table manual work is needed.
 
-Run the SQL migration file below once, and it creates all tables, indexes, seed user, and policies:
+Run the SQL migrations below, and they create all tables, indexes, helper fields, and policies:
 - `supabase/migrations/0001_init.sql`
+- `supabase/migrations/0002_import_helpers.sql`
+- `supabase/migrations/0003_episode_rating_and_rls.sql`
 
 ## How To Apply Migration
 1. Open your Supabase project dashboard.
 2. Go to SQL Editor.
-3. Paste the contents of `supabase/migrations/0001_init.sql`.
-4. Run it.
+3. Run `supabase/migrations/0001_init.sql`.
+4. Run `supabase/migrations/0002_import_helpers.sql`.
+5. Run `supabase/migrations/0003_episode_rating_and_rls.sql`.
 
-If you use Supabase CLI later, this same file can be applied as a migration in CI/CD.
+If you use Supabase CLI later, these same files can be applied as migrations in CI/CD.
 
 ## Required Env Vars
 Set these for the app:
