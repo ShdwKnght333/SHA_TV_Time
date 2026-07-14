@@ -1,3 +1,6 @@
+import { getTmdbGuestSessionCacheKeyForUser } from '../cacheKeys';
+import { getCachedValue, setCachedValue } from '../localCache';
+
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
 const TMDB_IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w500';
 
@@ -19,6 +22,11 @@ interface RequestOptions {
 interface RetryTaggedError extends Error {
   retryable?: boolean;
   statusCode?: number;
+}
+
+interface GuestSessionCacheValue {
+  guestSessionId: string;
+  expiresAt: string;
 }
 
 const DEFAULT_RETRIES = 2;
@@ -313,4 +321,92 @@ export async function getTrendingShows(): Promise<TmdbShowSearchResult[]> {
     firstAirDate: item.first_air_date,
     popularity: item.popularity,
   }));
+}
+
+async function getOrCreateGuestSessionId(userId: string): Promise<string> {
+  const cacheKey = getTmdbGuestSessionCacheKeyForUser(userId);
+  const cached = await getCachedValue<GuestSessionCacheValue>(cacheKey);
+  if (cached?.value?.guestSessionId && cached.value.expiresAt) {
+    const expiresAtMs = new Date(cached.value.expiresAt).getTime();
+    // Reuse the session if it is still valid with some buffer.
+    if (Number.isFinite(expiresAtMs) && expiresAtMs > Date.now() + 1000 * 60 * 60) {
+      return cached.value.guestSessionId;
+    }
+  }
+
+  const created = await request<{ success: boolean; guest_session_id: string; expires_at: string }>(
+    '/authentication/guest_session/new'
+  );
+  if (!created?.guest_session_id) {
+    throw new Error('Failed to create TMDB guest session.');
+  }
+
+  await setCachedValue<GuestSessionCacheValue>(cacheKey, {
+    guestSessionId: created.guest_session_id,
+    expiresAt: created.expires_at,
+  });
+  return created.guest_session_id;
+}
+
+export async function syncEpisodeRatingToTmdb(input: {
+  userId: string;
+  showTmdbId: number;
+  seasonNumber: number;
+  episodeNumber: number;
+  rating: number | null;
+  options?: RequestOptions;
+}): Promise<void> {
+  const guestSessionId = await getOrCreateGuestSessionId(input.userId);
+  const apiKey = getApiKey();
+  const retries = input.options?.retries ?? DEFAULT_RETRIES;
+  const retryDelayMs = input.options?.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
+  const path = `/tv/${input.showTmdbId}/season/${input.seasonNumber}/episode/${input.episodeNumber}/rating`;
+  const url = `${TMDB_BASE_URL}${path}?api_key=${apiKey}&guest_session_id=${guestSessionId}`;
+  const method = input.rating === null || input.rating <= 0 ? 'DELETE' : 'POST';
+  const body =
+    method === 'POST'
+      ? JSON.stringify({
+          value: Math.max(0.5, Math.min(10, input.rating ?? 0)),
+        })
+      : undefined;
+
+  let attempt = 0;
+  while (true) {
+    try {
+      const response = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json;charset=utf-8',
+        },
+        body,
+      });
+      if (!response.ok) {
+        const details = await response.text();
+        const error = new Error(`TMDB rating sync failed (${response.status}): ${details}`) as RetryTaggedError;
+        error.retryable = shouldRetryStatus(response.status);
+        error.statusCode = response.status;
+        throw error;
+      }
+      return;
+    } catch (error) {
+      const tagged = error as RetryTaggedError;
+      const retryable = tagged?.retryable ?? true;
+      const willRetry = attempt < retries && retryable;
+      logNetworkFailure({
+        path,
+        params: { method, hasBody: method === 'POST' },
+        statusCode: tagged?.statusCode,
+        message: tagged?.message ?? 'Unknown TMDB rating sync error',
+        attempt: attempt + 1,
+        maxAttempts: retries + 1,
+        willRetry,
+      });
+      if (willRetry) {
+        attempt += 1;
+        await sleep(retryDelayMs * attempt);
+        continue;
+      }
+      throw error;
+    }
+  }
 }

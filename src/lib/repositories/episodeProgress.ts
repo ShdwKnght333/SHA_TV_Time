@@ -1,7 +1,7 @@
-import { TmdbEpisodeDetails, TmdbEpisodeSummary } from '../providers/tmdb';
+import { syncEpisodeRatingToTmdb, TmdbEpisodeDetails, TmdbEpisodeSummary } from '../providers/tmdb';
 import { TRACKED_SHOWS_CACHE_KEY } from '../cacheKeys';
 import { removeCachedValue } from '../localCache';
-import { LOCAL_SINGLE_USER_ID, supabase } from '../supabase';
+import { LOCAL_SINGLE_USER_ID, shouldSyncTmdbRatingsForUser, supabase } from '../supabase';
 import { updateUnwatchedCount } from './shows';
 
 interface EpisodeProgressRecord {
@@ -116,7 +116,12 @@ export async function saveEpisodeProgress(
   episodeId: number,
   showId: number,
   watched: boolean,
-  rating: number | null
+  rating: number | null,
+  tmdbContext?: {
+    showTmdbId: number;
+    seasonNumber: number;
+    episodeNumber: number;
+  }
 ): Promise<void> {
   const { error } = await supabase.from('user_episode_progress').upsert(
     {
@@ -140,6 +145,23 @@ export async function saveEpisodeProgress(
   updateUnwatchedCount(showId).catch((e) =>
     console.warn('[saveEpisodeProgress] unwatched_count update failed:', e)
   );
+
+  if (tmdbContext && shouldSyncTmdbRatingsForUser(LOCAL_SINGLE_USER_ID)) {
+    syncEpisodeRatingToTmdb({
+      userId: LOCAL_SINGLE_USER_ID,
+      showTmdbId: tmdbContext.showTmdbId,
+      seasonNumber: tmdbContext.seasonNumber,
+      episodeNumber: tmdbContext.episodeNumber,
+      rating,
+    }).catch((e) =>
+      console.error('[saveEpisodeProgress] tmdb rating sync failed:', {
+        showTmdbId: tmdbContext.showTmdbId,
+        seasonNumber: tmdbContext.seasonNumber,
+        episodeNumber: tmdbContext.episodeNumber,
+        error: e instanceof Error ? e.message : String(e),
+      })
+    );
+  }
 }
 
 export async function markEpisodeWatchedBySummary(input: {

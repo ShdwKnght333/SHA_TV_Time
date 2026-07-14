@@ -99,7 +99,11 @@ export default function EpisodeDetailsScreen({
       setSaving(true);
       setError(null);
       const parsedRating = parseRating();
-      await saveEpisodeProgress(episodeId, dbShowId, nextWatched, parsedRating);
+      await saveEpisodeProgress(episodeId, dbShowId, nextWatched, parsedRating, {
+        showTmdbId: showId,
+        seasonNumber,
+        episodeNumber,
+      });
       setSaveMessage('Progress saved.');
       if (shouldGoBack) {
         onProgressSaved?.();

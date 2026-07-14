@@ -15,3 +15,9 @@ export const supabase = createClient(
 );
 
 export const LOCAL_SINGLE_USER_ID = '00000000-0000-0000-0000-000000000001';
+const tmdbRatingSyncUserId =
+  process.env.EXPO_PUBLIC_TMDB_RATING_SYNC_USER_ID?.trim() || LOCAL_SINGLE_USER_ID;
+
+export function shouldSyncTmdbRatingsForUser(userId: string): boolean {
+  return userId === tmdbRatingSyncUserId;
+}
