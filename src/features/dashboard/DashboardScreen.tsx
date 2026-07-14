@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import Badge from '../../components/ui/Badge';
+import Card from '../../components/ui/Card';
 import { getDashboardShows, TrackedShowListItem, invalidateTrackedShowsCache } from '../../lib/repositories/shows';
 import { syncTrackedShowsEpisodes } from '../../lib/services/syncService';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { colors, radii, spacing, typography } from '../../theme/tokens';
 
 interface DashboardScreenProps {
   onOpenShow: (showId: number) => void;
@@ -95,14 +97,11 @@ export default function DashboardScreen({ onOpenShow }: DashboardScreenProps) {
           <Text style={styles.subtitle}>Track progress, jump back to shows, and keep watching.</Text>
         </View>
 
-        <View style={styles.card}>
+        <Card>
           <View style={styles.cardHeader}>
             <Text style={styles.cardTitle}>Pending Episodes</Text>
             {syncing && (
-              <View style={styles.syncBadge}>
-                <ActivityIndicator size="small" color={colors.accent} />
-                <Text style={styles.syncBadgeText}>Syncing...</Text>
-              </View>
+              <Badge label="Syncing..." tone="accent" />
             )}
           </View>
           {loading && <ActivityIndicator size="small" color={colors.accent} />}
@@ -128,10 +127,10 @@ export default function DashboardScreen({ onOpenShow }: DashboardScreenProps) {
                     <Text style={styles.latestReleaseText}>Latest release: {show.latestReleasedAirDate}</Text>
                   )}
                 </View>
-                <Text style={styles.actionHint}>{show.tmdbShowId ? 'Resume' : 'TMDB N/A'}</Text>
+                <Badge label={show.tmdbShowId ? 'Resume' : 'TMDB N/A'} tone="accent" />
               </Pressable>
           ))}
-        </View>
+        </Card>
       </ScrollView>
     </SafeAreaView>
   );
@@ -160,21 +159,12 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.textPrimary,
-    fontSize: 28,
-    fontWeight: '800',
+    ...typography.title,
   },
   subtitle: {
     color: colors.textSecondary,
     marginTop: spacing.sm,
     lineHeight: 20,
-  },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    ...shadows.card,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -184,21 +174,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     color: colors.textPrimary,
-    fontWeight: '700',
-  },
-  syncBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xxs,
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radii.sm,
-  },
-  syncBadgeText: {
-    color: colors.accent,
-    fontSize: 12,
-    fontWeight: '600',
+    ...typography.sectionTitle,
   },
   actionRow: {
     paddingVertical: spacing.sm,
@@ -213,8 +189,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   actionHint: {
-    color: colors.accent,
-    fontWeight: '700',
+    color: colors.textSecondary,
   },
   progressText: {
     color: colors.textSecondary,

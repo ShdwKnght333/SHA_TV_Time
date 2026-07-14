@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
 import { getArchivedShows, setTrackingStatus, TrackedShowListItem, invalidateTrackedShowsCache } from '../../lib/repositories/shows';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { colors, spacing, typography } from '../../theme/tokens';
 
 interface ArchivedShowsScreenProps {
   onOpenShow: (showId: number) => void;
@@ -53,12 +55,12 @@ export default function ArchivedShowsScreen({ onOpenShow }: ArchivedShowsScreenP
         {loading && <ActivityIndicator size="small" color={colors.accent} />}
         {!!error && <Text style={styles.errorText}>{error}</Text>}
         {!loading && !error && shows.length === 0 && (
-          <View style={styles.card}>
+          <Card>
             <Text style={styles.emptyText}>No archived shows.</Text>
-          </View>
+          </Card>
         )}
         {shows.map((show) => (
-          <View key={show.showId} style={styles.card}>
+          <Card key={show.showId}>
             <Pressable
               onPress={() => (show.tmdbShowId ? onOpenShow(show.tmdbShowId) : undefined)}
               disabled={!show.tmdbShowId}
@@ -68,16 +70,14 @@ export default function ArchivedShowsScreen({ onOpenShow }: ArchivedShowsScreenP
                 {show.watchedEpisodes}/{show.releasedEpisodes} watched • {show.unwatchedEpisodes} left
               </Text>
             </Pressable>
-            <Pressable
-              style={styles.unarchiveButton}
+            <Button
+              label={unarchiving === show.showId ? 'Restoring...' : 'Restore to watching'}
+              variant="secondary"
               onPress={() => handleUnarchive(show)}
               disabled={unarchiving === show.showId}
-            >
-              <Text style={styles.unarchiveText}>
-                {unarchiving === show.showId ? 'Restoring...' : 'Restore to watching'}
-              </Text>
-            </Pressable>
-          </View>
+              style={styles.unarchiveButton}
+            />
+          </Card>
         ))}
       </ScrollView>
     </SafeAreaView>
@@ -95,27 +95,16 @@ const styles = StyleSheet.create({
   },
   header: {
     color: colors.textPrimary,
-    fontSize: 28,
-    fontWeight: '800',
+    ...typography.title,
     marginBottom: spacing.xs,
   },
   subheader: {
     color: colors.textSecondary,
     marginBottom: spacing.xs,
   },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    gap: spacing.sm,
-    ...shadows.card,
-  },
   title: {
     color: colors.textPrimary,
-    fontSize: 17,
-    fontWeight: '700',
+    ...typography.sectionTitle,
   },
   meta: {
     color: colors.textSecondary,
@@ -123,16 +112,7 @@ const styles = StyleSheet.create({
   },
   unarchiveButton: {
     alignSelf: 'flex-start',
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.accent,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  unarchiveText: {
-    color: colors.accent,
-    fontWeight: '700',
-    fontSize: 13,
+    marginTop: spacing.sm,
   },
   emptyText: {
     color: colors.textSecondary,
