@@ -11,7 +11,48 @@ function getApiKey() {
 
 type QueryParams = Record<string, string | number | boolean | undefined>;
 
-async function request<T>(path: string, params: QueryParams = {}): Promise<T> {
+interface RequestOptions {
+  retries?: number;
+  retryDelayMs?: number;
+}
+
+interface RetryTaggedError extends Error {
+  retryable?: boolean;
+  statusCode?: number;
+}
+
+const DEFAULT_RETRIES = 2;
+const DEFAULT_RETRY_DELAY_MS = 350;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function shouldRetryStatus(status: number): boolean {
+  return status >= 400 && status < 600;
+}
+
+function logNetworkFailure(args: {
+  path: string;
+  params: QueryParams;
+  statusCode?: number;
+  message: string;
+  attempt: number;
+  maxAttempts: number;
+  willRetry: boolean;
+}): void {
+  const statusPart = args.statusCode ? `status=${args.statusCode}` : 'status=n/a';
+  const actionPart = args.willRetry ? 'retrying' : 'giving up';
+  console.error(
+    `[TMDB][NetworkFailure] ${actionPart} attempt=${args.attempt}/${args.maxAttempts} ${statusPart} path=${args.path} params=${JSON.stringify(args.params)} message=${args.message}`
+  );
+}
+
+async function request<T>(
+  path: string,
+  params: QueryParams = {},
+  options: RequestOptions = {}
+): Promise<T> {
   const apiKey = getApiKey();
   const searchParams = new URLSearchParams();
   searchParams.set('api_key', apiKey);
@@ -22,13 +63,53 @@ async function request<T>(path: string, params: QueryParams = {}): Promise<T> {
     }
   }
 
-  const response = await fetch(`${TMDB_BASE_URL}${path}?${searchParams.toString()}`);
-  if (!response.ok) {
-    const details = await response.text();
-    throw new Error(`TMDB request failed (${response.status}): ${details}`);
-  }
+  const retries = options.retries ?? DEFAULT_RETRIES;
+  const retryDelayMs = options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
+  const url = `${TMDB_BASE_URL}${path}?${searchParams.toString()}`;
 
-  return (await response.json()) as T;
+  let attempt = 0;
+  while (true) {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        const details = await response.text();
+        const retryable = shouldRetryStatus(response.status);
+        if (attempt < retries && retryable) {
+          attempt += 1;
+          await sleep(retryDelayMs * attempt);
+          continue;
+        }
+        const httpError: RetryTaggedError = new Error(
+          `TMDB request failed (${response.status}): ${details}`
+        );
+        httpError.retryable = retryable;
+        httpError.statusCode = response.status;
+        throw httpError;
+      }
+
+      return (await response.json()) as T;
+    } catch (error) {
+      const tagged = error as RetryTaggedError;
+      const retryable = tagged?.retryable ?? true;
+      const willRetry = attempt < retries && retryable;
+      logNetworkFailure({
+        path,
+        params,
+        statusCode: tagged?.statusCode,
+        message: tagged?.message ?? 'Unknown network error',
+        attempt: attempt + 1,
+        maxAttempts: retries + 1,
+        willRetry,
+      });
+
+      if (attempt < retries && retryable) {
+        attempt += 1;
+        await sleep(retryDelayMs * attempt);
+        continue;
+      }
+      throw error;
+    }
+  }
 }
 
 export function getTmdbImageUrl(path?: string | null): string | null {
@@ -153,8 +234,8 @@ export async function searchShows(query: string): Promise<TmdbShowSearchResult[]
   }));
 }
 
-export async function getShowDetails(showId: number): Promise<TmdbShowDetails> {
-  const data = await request<TmdbShowDetailsRaw>(`/tv/${showId}`);
+export async function getShowDetails(showId: number, options?: RequestOptions): Promise<TmdbShowDetails> {
+  const data = await request<TmdbShowDetailsRaw>(`/tv/${showId}`, {}, options);
   return {
     id: data.id,
     name: data.name,
@@ -176,9 +257,10 @@ export async function getShowDetails(showId: number): Promise<TmdbShowDetails> {
 
 export async function getSeasonDetails(
   showId: number,
-  seasonNumber: number
+  seasonNumber: number,
+  options?: RequestOptions
 ): Promise<TmdbSeasonDetails> {
-  const data = await request<TmdbSeasonDetailsRaw>(`/tv/${showId}/season/${seasonNumber}`);
+  const data = await request<TmdbSeasonDetailsRaw>(`/tv/${showId}/season/${seasonNumber}`, {}, options);
   return {
     id: data.id,
     name: data.name,
@@ -199,10 +281,13 @@ export async function getSeasonDetails(
 export async function getEpisodeDetails(
   showId: number,
   seasonNumber: number,
-  episodeNumber: number
+  episodeNumber: number,
+  options?: RequestOptions
 ): Promise<TmdbEpisodeDetails> {
   const data = await request<TmdbEpisodeRaw>(
-    `/tv/${showId}/season/${seasonNumber}/episode/${episodeNumber}`
+    `/tv/${showId}/season/${seasonNumber}/episode/${episodeNumber}`,
+    {},
+    options
   );
 
   return {

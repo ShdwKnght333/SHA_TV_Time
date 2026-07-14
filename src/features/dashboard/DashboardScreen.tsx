@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { getToSeeShows, TrackedShowListItem, invalidateTrackedShowsCache } from '../../lib/repositories/shows';
+import { getDashboardShows, TrackedShowListItem, invalidateTrackedShowsCache } from '../../lib/repositories/shows';
 import { syncTrackedShowsEpisodes } from '../../lib/services/syncService';
 import { colors, radii, shadows, spacing } from '../../theme/tokens';
 
@@ -15,21 +15,57 @@ export default function DashboardScreen({ onOpenShow }: DashboardScreenProps) {
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function loadData() {
+  async function loadData(options?: { showLoader?: boolean }) {
+    const showLoader = options?.showLoader ?? true;
     try {
-      setLoading(true);
+      if (showLoader) {
+        setLoading(true);
+      }
       setError(null);
-      const rows = await getToSeeShows();
+      const rows = await getDashboardShows();
       setToSee(rows);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Failed to load dashboard.');
     } finally {
-      setLoading(false);
+      if (showLoader) {
+        setLoading(false);
+      }
     }
   }
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+
+    async function bootstrapDashboard() {
+      // 1) Load current To See data immediately (fast path)
+      await loadData({ showLoader: true });
+      if (cancelled) {
+        return;
+      }
+
+      // 2) Sync in background and refresh after it completes
+      try {
+        setSyncing(true);
+        await syncTrackedShowsEpisodes();
+        await invalidateTrackedShowsCache();
+        if (!cancelled) {
+          await loadData({ showLoader: false });
+        }
+      } catch (syncError) {
+        if (!cancelled) {
+          setError(syncError instanceof Error ? syncError.message : 'Background sync failed.');
+        }
+      } finally {
+        if (!cancelled) {
+          setSyncing(false);
+        }
+      }
+    }
+
+    bootstrapDashboard();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function handleRefresh() {
@@ -39,7 +75,7 @@ export default function DashboardScreen({ onOpenShow }: DashboardScreenProps) {
       await syncTrackedShowsEpisodes({ force: true });
       // Invalidate cache to force fresh load
       await invalidateTrackedShowsCache();
-      await loadData();
+      await loadData({ showLoader: false });
     } catch (refreshError) {
       setError(refreshError instanceof Error ? refreshError.message : 'Failed to refresh.');
     } finally {
@@ -72,7 +108,7 @@ export default function DashboardScreen({ onOpenShow }: DashboardScreenProps) {
           {loading && <ActivityIndicator size="small" color={colors.accent} />}
           {!!error && <Text style={styles.errorText}>{error}</Text>}
           {!loading && !error && toSee.length === 0 && (
-            <Text style={styles.subtitle}>You are all caught up on your tracked shows.</Text>
+            <Text style={styles.subtitle}>No recent activity — pull to refresh or check To See for all pending shows.</Text>
           )}
           {!loading &&
             !error &&

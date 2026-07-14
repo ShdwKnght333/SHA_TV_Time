@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 
+import ArchivedShowsScreen from '../features/archived/ArchivedShowsScreen';
 import DashboardScreen from '../features/dashboard/DashboardScreen';
 import EpisodeDetailsScreen from '../features/episode/EpisodeDetailsScreen';
 import MyShowsScreen from '../features/my-shows/MyShowsScreen';
@@ -15,6 +16,7 @@ const ROOT_TABS: AppRoute[] = [
   { name: 'dashboard' },
   { name: 'myShows' },
   { name: 'toSee' },
+  { name: 'archived' },
   { name: 'search' },
 ];
 
@@ -34,7 +36,7 @@ export default function AppNavigator() {
     setStack([HOME_ROUTE]);
   }
 
-  function switchTab(tabName: 'dashboard' | 'myShows' | 'toSee' | 'search') {
+  function switchTab(tabName: 'dashboard' | 'myShows' | 'toSee' | 'archived' | 'search') {
     setStack([{ name: tabName }]);
   }
 
@@ -46,6 +48,8 @@ export default function AppNavigator() {
         return 'My Shows';
       case 'toSee':
         return 'To See';
+      case 'archived':
+        return 'Archived';
       case 'search':
         return 'Search';
       case 'show':
@@ -78,14 +82,24 @@ export default function AppNavigator() {
 
       <View style={styles.content}>
         {currentRoute.name === 'dashboard' && (
-          <DashboardScreen onOpenShow={onShowOpen} />
+          <DashboardScreen onOpenShow={(showId) => push({ name: 'show', showId, fromToSee: true })} />
         )}
         {currentRoute.name === 'myShows' && <MyShowsScreen onOpenShow={onShowOpen} />}
-        {currentRoute.name === 'toSee' && <ToSeeScreen onOpenShow={onShowOpen} />}
+        {currentRoute.name === 'toSee' && (
+          <ToSeeScreen onOpenShow={(showId) => push({ name: 'show', showId, fromToSee: true })} />
+        )}
+        {currentRoute.name === 'archived' && (
+          <ArchivedShowsScreen
+            onOpenShow={(showId) => push({ name: 'show', showId, fromArchived: true })}
+          />
+        )}
         {currentRoute.name === 'search' && <SearchScreen onOpenShow={onShowOpen} />}
         {currentRoute.name === 'show' && (
           <ShowDetailsScreen
             showId={currentRoute.showId}
+            initialTrackingStatus={currentRoute.fromArchived ? 'archived' : null}
+            initialEpisodeTab={currentRoute.fromToSee ? 'unwatched' : 'season'}
+            onUntracked={pop}
             onOpenEpisode={(seasonNumber, episodeNumber) =>
               push({
                 name: 'episode',
@@ -101,6 +115,7 @@ export default function AppNavigator() {
             showId={currentRoute.showId}
             seasonNumber={currentRoute.seasonNumber}
             episodeNumber={currentRoute.episodeNumber}
+            onProgressSaved={pop}
           />
         )}
       </View>
@@ -125,6 +140,11 @@ export default function AppNavigator() {
           <Pressable style={styles.tabButton} onPress={() => switchTab('toSee')}>
             <Text style={[styles.tabLabel, currentRoute.name === 'toSee' && styles.tabLabelSelected]}>
               To See
+            </Text>
+          </Pressable>
+          <Pressable style={styles.tabButton} onPress={() => switchTab('archived')}>
+            <Text style={[styles.tabLabel, currentRoute.name === 'archived' && styles.tabLabelSelected]}>
+              Archived
             </Text>
           </Pressable>
           <Pressable style={styles.tabButton} onPress={() => switchTab('search')}>
