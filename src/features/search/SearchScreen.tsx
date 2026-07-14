@@ -10,8 +10,10 @@ import {
   View,
 } from 'react-native';
 
+import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
 import { searchShows, TmdbShowSearchResult } from '../../lib/providers/tmdb';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { colors, radii, spacing, typography } from '../../theme/tokens';
 
 interface SearchScreenProps {
   onOpenShow: (showId: number) => void;
@@ -57,23 +59,23 @@ export default function SearchScreen({ onOpenShow }: SearchScreenProps) {
             autoCapitalize="none"
             autoCorrect={false}
           />
-          <Pressable style={styles.searchButton} onPress={handleSearch}>
-            <Text style={styles.searchButtonText}>Go</Text>
-          </Pressable>
+          <Button label="Search" onPress={handleSearch} style={styles.searchButton} />
         </View>
 
         {loading && <ActivityIndicator size="small" color={colors.accent} />}
         {!!error && <Text style={styles.errorText}>{error}</Text>}
 
         {results.map((show) => (
-          <Pressable key={show.id} style={styles.resultCard} onPress={() => onOpenShow(show.id)}>
-            <Text style={styles.resultTitle}>{show.name}</Text>
-            <Text style={styles.resultMeta}>First air date: {show.firstAirDate ?? 'Unknown'}</Text>
-            {!!show.overview && (
-              <Text style={styles.resultOverview} numberOfLines={2}>
-                {show.overview}
-              </Text>
-            )}
+          <Pressable key={show.id} onPress={() => onOpenShow(show.id)} style={styles.resultPressable}>
+            <Card>
+              <Text style={styles.resultTitle}>{show.name}</Text>
+              <Text style={styles.resultMeta}>First air date: {show.firstAirDate ?? 'Unknown'}</Text>
+              {!!show.overview && (
+                <Text style={styles.resultOverview} numberOfLines={2}>
+                  {show.overview}
+                </Text>
+              )}
+            </Card>
           </Pressable>
         ))}
       </ScrollView>
@@ -105,27 +107,14 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   searchButton: {
-    borderRadius: radii.md,
-    backgroundColor: colors.accent,
-    paddingHorizontal: spacing.md,
-    justifyContent: 'center',
+    minWidth: 92,
   },
-  searchButtonText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  resultCard: {
-    backgroundColor: colors.surface,
+  resultPressable: {
     borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    ...shadows.card,
   },
   resultTitle: {
     color: colors.textPrimary,
-    fontWeight: '700',
-    fontSize: 16,
+    ...typography.sectionTitle,
   },
   resultMeta: {
     color: colors.textSecondary,

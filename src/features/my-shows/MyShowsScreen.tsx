@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import Badge from '../../components/ui/Badge';
+import Card from '../../components/ui/Card';
 import { getTrackedShows, TrackedShowListItem } from '../../lib/repositories/shows';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { colors, spacing, typography } from '../../theme/tokens';
 
 interface MyShowsScreenProps {
   onOpenShow: (showId: number) => void;
@@ -46,22 +48,24 @@ export default function MyShowsScreen({ onOpenShow }: MyShowsScreenProps) {
         {loading && <ActivityIndicator size="small" color={colors.accent} />}
         {!!error && <Text style={styles.errorText}>{error}</Text>}
         {!loading && !error && shows.length === 0 && (
-          <View style={styles.card}>
+          <Card>
             <Text style={styles.emptyText}>You do not have tracked shows yet.</Text>
-          </View>
+          </Card>
         )}
         {shows.map((show) => (
           <Pressable
             key={show.showId}
-            style={styles.card}
+            style={styles.cardPressable}
             onPress={() => (show.tmdbShowId ? onOpenShow(show.tmdbShowId) : undefined)}
             disabled={!show.tmdbShowId}
           >
-            <Text style={styles.title}>{show.title}</Text>
-            <Text style={styles.meta}>
-              {show.watchedEpisodes}/{show.releasedEpisodes} watched • {show.unwatchedEpisodes} left
-            </Text>
-            <Text style={styles.status}>{show.tmdbShowId ? 'Open show' : 'TMDB mapping missing'}</Text>
+            <Card>
+              <Text style={styles.title}>{show.title}</Text>
+              <Text style={styles.meta}>
+                {show.watchedEpisodes}/{show.releasedEpisodes} watched • {show.unwatchedEpisodes} left
+              </Text>
+              <Badge label={show.tmdbShowId ? 'Open show' : 'TMDB mapping missing'} tone="accent" />
+            </Card>
           </Pressable>
         ))}
       </ScrollView>
@@ -80,34 +84,23 @@ const styles = StyleSheet.create({
   },
   header: {
     color: colors.textPrimary,
-    fontSize: 28,
-    fontWeight: '800',
+    ...typography.title,
     marginBottom: spacing.xs,
   },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    ...shadows.card,
+  cardPressable: {
+    borderRadius: 14,
   },
   title: {
     color: colors.textPrimary,
-    fontSize: 17,
-    fontWeight: '700',
+    ...typography.sectionTitle,
   },
   meta: {
     color: colors.textSecondary,
     marginTop: spacing.xs,
   },
-  status: {
-    color: colors.accent,
-    marginTop: spacing.sm,
-    fontWeight: '700',
-  },
   emptyText: {
     color: colors.textSecondary,
+    ...typography.body,
   },
   errorText: {
     color: '#FF8B8B',

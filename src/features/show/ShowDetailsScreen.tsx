@@ -19,6 +19,7 @@ import {
 import {
   getSeasonEpisodeWatchMap,
   getTrackingStatusForTmdbShow,
+  trackShowByTmdbId,
   setTrackingStatus,
   untrackShowByTmdbId,
   invalidateTrackedShowsCache,
@@ -64,6 +65,7 @@ export default function ShowDetailsScreen({
   const [unwatchedEpisodes, setUnwatchedEpisodes] = useState<TmdbEpisodeSummary[]>([]);
   const [unwatchedLoading, setUnwatchedLoading] = useState(false);
   const [untracking, setUntracking] = useState(false);
+  const [tracking, setTracking] = useState(false);
   const [markingEpisodeKey, setMarkingEpisodeKey] = useState<string | null>(null);
   const [recentlyWatchedKeys, setRecentlyWatchedKeys] = useState<Set<string>>(new Set());
 
@@ -282,6 +284,20 @@ export default function ShowDetailsScreen({
     }
   }
 
+  async function handleTrack() {
+    try {
+      setTracking(true);
+      setArchiveMessage(null);
+      await trackShowByTmdbId(showId, details?.name);
+      setTrackingStatusState('watching');
+      setArchiveMessage('Show added to your tracked list.');
+    } catch (e) {
+      setArchiveMessage(e instanceof Error ? e.message : 'Failed to track show.');
+    } finally {
+      setTracking(false);
+    }
+  }
+
   async function handleQuickMarkWatched(episode: TmdbEpisodeSummary) {
     const key = `${episode.seasonNumber}-${episode.episodeNumber}`;
     try {
@@ -372,36 +388,48 @@ export default function ShowDetailsScreen({
           </Text>
           {!!details.overview && <Text style={styles.overview}>{details.overview}</Text>}
           <View style={styles.archiveRow}>
-            {trackingStatus === 'archived' ? (
+            {trackingStatus === null ? (
               <Pressable
-                style={[styles.unarchiveButton, archiving && styles.archiveButtonDisabled]}
-                onPress={handleUnarchive}
-                disabled={archiving}
+                style={[styles.trackButton, tracking && styles.archiveButtonDisabled]}
+                onPress={handleTrack}
+                disabled={tracking}
               >
-                <Text style={styles.unarchiveButtonText}>
-                  {archiving ? 'Restoring...' : 'Unarchive show'}
-                </Text>
+                <Text style={styles.trackButtonText}>{tracking ? 'Tracking...' : 'Track show'}</Text>
               </Pressable>
             ) : (
-              <Pressable
-                style={[styles.archiveButton, archiving && styles.archiveButtonDisabled]}
-                onPress={handleArchive}
-                disabled={archiving}
-              >
-                <Text style={styles.archiveButtonText}>
-                  {archiving ? 'Archiving...' : 'Archive show'}
-                </Text>
-              </Pressable>
+              <>
+                {trackingStatus === 'archived' ? (
+                  <Pressable
+                    style={[styles.unarchiveButton, archiving && styles.archiveButtonDisabled]}
+                    onPress={handleUnarchive}
+                    disabled={archiving}
+                  >
+                    <Text style={styles.unarchiveButtonText}>
+                      {archiving ? 'Restoring...' : 'Unarchive show'}
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <Pressable
+                    style={[styles.archiveButton, archiving && styles.archiveButtonDisabled]}
+                    onPress={handleArchive}
+                    disabled={archiving}
+                  >
+                    <Text style={styles.archiveButtonText}>
+                      {archiving ? 'Archiving...' : 'Archive show'}
+                    </Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  style={[styles.untrackButton, untracking && styles.archiveButtonDisabled]}
+                  onPress={handleUntrack}
+                  disabled={untracking}
+                >
+                  <Text style={styles.untrackButtonText}>
+                    {untracking ? 'Untracking...' : 'Untrack show'}
+                  </Text>
+                </Pressable>
+              </>
             )}
-            <Pressable
-              style={[styles.untrackButton, untracking && styles.archiveButtonDisabled]}
-              onPress={handleUntrack}
-              disabled={untracking}
-            >
-              <Text style={styles.untrackButtonText}>
-                {untracking ? 'Untracking...' : 'Untrack show'}
-              </Text>
-            </Pressable>
           </View>
           {!!archiveMessage && (
             <Text style={styles.archiveMessage}>{archiveMessage}</Text>
@@ -727,6 +755,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
+  trackButton: {
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.success,
+    backgroundColor: colors.success,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
   archiveButtonDisabled: {
     opacity: 0.5,
   },
@@ -742,6 +778,11 @@ const styles = StyleSheet.create({
   },
   untrackButtonText: {
     color: '#D13F3F',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  trackButtonText: {
+    color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 13,
   },

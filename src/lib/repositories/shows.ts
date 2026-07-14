@@ -387,6 +387,25 @@ export async function setTrackingStatus(
   await removeCachedValue(TRACKED_SHOWS_CACHE_KEY);
 }
 
+export async function trackShowByTmdbId(showTmdbId: number, showName?: string): Promise<void> {
+  const showId = await ensureShowIdForTmdb(showTmdbId, showName);
+  const { error } = await supabase.from('user_tracked_shows').upsert(
+    {
+      user_id: LOCAL_SINGLE_USER_ID,
+      show_id: showId,
+      tracking_status: 'watching',
+      tracked_since: new Date().toISOString(),
+    },
+    { onConflict: 'user_id,show_id' }
+  );
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  await removeCachedValue(TRACKED_SHOWS_CACHE_KEY);
+}
+
 export async function untrackShowByTmdbId(showTmdbId: number): Promise<boolean> {
   const { data: showRow, error: showError } = await supabase
     .from('shows')
