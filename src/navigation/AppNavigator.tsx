@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 
 import ArchivedShowsScreen from '../features/archived/ArchivedShowsScreen';
 import DashboardScreen from '../features/dashboard/DashboardScreen';
@@ -196,7 +196,8 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     backgroundColor: colors.surface,
     flexDirection: 'row',
-    paddingVertical: spacing.xs,
+    paddingTop: spacing.xs,
+    paddingBottom: Platform.OS === 'android' ? spacing.lg : spacing.xs,
   },
   tabButton: {
     flex: 1,
