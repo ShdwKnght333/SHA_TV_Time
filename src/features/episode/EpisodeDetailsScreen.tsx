@@ -22,15 +22,18 @@ interface EpisodeDetailsScreenProps {
   showId: number;
   seasonNumber: number;
   episodeNumber: number;
+  onProgressSaved?: () => void;
 }
 
 export default function EpisodeDetailsScreen({
   showId,
   seasonNumber,
   episodeNumber,
+  onProgressSaved,
 }: EpisodeDetailsScreenProps) {
   const [episode, setEpisode] = useState<TmdbEpisodeDetails | null>(null);
   const [episodeId, setEpisodeId] = useState<number | null>(null);
+  const [dbShowId, setDbShowId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [watched, setWatched] = useState(false);
@@ -46,7 +49,7 @@ export default function EpisodeDetailsScreen({
         setLoading(true);
         setError(null);
         const details = await getEpisodeDetails(showId, seasonNumber, episodeNumber);
-        const ensuredEpisodeId = await ensureEpisodeId({
+        const { episodeId: ensuredEpisodeId, dbShowId: ensuredDbShowId } = await ensureEpisodeId({
           showTmdbId: showId,
           seasonNumber,
           episodeNumber,
@@ -56,6 +59,7 @@ export default function EpisodeDetailsScreen({
         if (!cancelled) {
           setEpisode(details);
           setEpisodeId(ensuredEpisodeId);
+          setDbShowId(ensuredDbShowId);
           setWatched(progress?.watched ?? false);
           setRatingInput(progress?.rating === null || progress?.rating === undefined ? '' : String(progress.rating));
         }
@@ -76,29 +80,43 @@ export default function EpisodeDetailsScreen({
     };
   }, [showId, seasonNumber, episodeNumber]);
 
-  async function handleSave() {
-    if (!episodeId) {
-      setError('Episode persistence setup is not ready yet.');
-      return;
-    }
-
+  function parseRating(): number | null {
     const trimmed = ratingInput.trim();
     const parsedRating = trimmed === '' ? null : Number(trimmed);
     if (parsedRating !== null && (!Number.isInteger(parsedRating) || parsedRating < 0 || parsedRating > 10)) {
-      setError('Rating must be an integer between 0 and 10.');
+      throw new Error('Rating must be an integer between 0 and 10.');
+    }
+    return parsedRating;
+  }
+
+  async function persistProgress(nextWatched: boolean, shouldGoBack: boolean): Promise<void> {
+    if (!episodeId || !dbShowId) {
+      setError('Episode persistence setup is not ready yet.');
       return;
     }
 
     try {
       setSaving(true);
       setError(null);
-      await saveEpisodeProgress(episodeId, watched, parsedRating);
+      const parsedRating = parseRating();
+      await saveEpisodeProgress(episodeId, dbShowId, nextWatched, parsedRating, {
+        showTmdbId: showId,
+        seasonNumber,
+        episodeNumber,
+      });
       setSaveMessage('Progress saved.');
+      if (shouldGoBack) {
+        onProgressSaved?.();
+      }
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Failed to save progress.');
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleSave() {
+    await persistProgress(watched, false);
   }
 
   if (loading) {
@@ -144,9 +162,14 @@ export default function EpisodeDetailsScreen({
           <Text style={styles.sectionTitle}>Your Progress</Text>
           <Pressable
             style={[styles.toggleButton, watched && styles.toggleButtonActive]}
-            onPress={() => {
+            onPress={async () => {
               setSaveMessage(null);
-              setWatched((value) => !value);
+              const nextWatched = !watched;
+              setWatched(nextWatched);
+              // If user marks watched and already has a rating entered, auto-save and return.
+              if (nextWatched && ratingInput.trim().length > 0) {
+                await persistProgress(nextWatched, true);
+              }
             }}
           >
             <Text style={[styles.toggleButtonText, watched && styles.toggleButtonTextActive]}>

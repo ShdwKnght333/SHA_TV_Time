@@ -50,25 +50,39 @@ Build a TV tracking app (powered by TMDB + Supabase) where users can:
 - [x] Added manual refresh capability to Dashboard
 - [x] Created BUGFIX_SUMMARY.md documenting all issues and fixes
 
+### Milestone 6 ✅ — Critical Bug Fixes Round 2
+- [x] **Fixed Supabase 1000-row pagination bug** — episode and progress queries now paginate
+  with `fetchAllPages()` helper across all tracked shows. Root cause: 24,628 episodes exist
+  but only 1000 were returned, making 120 shows appear fully watched.
+- [x] **Fixed show title overwrite** — `ensureShowIdForTmdb` now selects before insert;
+  only heals placeholder "TMDB Show XXXXX" titles, never overwrites real ones.
+- [x] **Fixed season sync off-by-one** — loop now goes `0..numberOfSeasons` inclusive.
+- [x] **Fixed sync throttle** — replaced broken `globalThis.localStorage` with module-level
+  state (`syncInProgress`, `lastSyncAtMs`) that works in React Native.
+- [x] **Added `unwatched_count` denormalized column** to `user_tracked_shows` (migration
+  `0004_unwatched_count.sql`). Updated after every `saveEpisodeProgress` call and after
+  each show's sync completes.
+- [x] **Archive feature** — see Milestone 7 below.
+
+### Milestone 7 ✅ — Archive Shows
+- [x] **Archive / Restore** toggle on Show Details screen (Archive & Restore buttons)
+- [x] `tracking_status = 'archived'` persisted via new `setTrackingStatus()` repository function
+- [x] Archived shows filtered out of To See and Dashboard automatically
+- [x] New **Archived Shows** tab in navigation with "Restore to watching" per-show action
+- [x] `getArchivedShows()` repository function returns archived shows sorted alphabetically
+
 ---
 
 ## Upcoming Features
 
-### Milestone 6 (Future) — Archive Shows
-**Status:** Pending (scheduled for future development)
+### Milestone 6 (Future) — Performance & Discovery
+**Status:** Pending
 
 Features:
-- Archive button on Show Details screen
-- Mark shows as "archived" (tracking_status = 'archived')
-- Archived shows filtered out of "To See" list
-- New "Archived Shows" page/tab to view archived content
-- Ability to restore/unarchive shows
-
-Dependencies:
-- `tracking_status` enum already supports 'archived' state in schema
-- Need ArchivedShowsScreen component
-- Need archive/unarchive toggle on ShowDetailsScreen
-- Update `getToSeeShows()` to exclude archived shows
+- Season-level quick actions (mark whole season watched)
+- Genre / network filters on search
+- Data backfill for missing air_dates
+- Better show status badges (Returning, Ended, Cancelled)
 
 ---
 
@@ -443,12 +457,11 @@ Features:
 - [x] Shows without TMDB mapping filtered
 
 ### V1 (Future)
-- [ ] Archive shows feature
-- [ ] Restore archived shows
-- [ ] Archived Shows page/tab
+- [x] Archive shows feature
+- [x] Restore archived shows
+- [x] Archived Shows page/tab
 - [ ] Season-level quick actions
 - [ ] Genre/network filters
-- [ ] Denormalized episode counts
 - [ ] Data backfill for missing air_dates
 
 - [ ] QA + regression complete
